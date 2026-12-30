@@ -3,19 +3,17 @@ import {
   Map,
   RotateCcw,
   BarChart3,
-  Bot,
   Star,
   Flame,
   Clock,
 } from 'lucide-react';
 import { ISLANDS } from './data/curriculum';
-import { AIStatus, Island, ProgressState, StageDef } from './types/game';
+import { Island, ProgressState, StageDef } from './types/game';
 import {
   formatDurationAr,
   getPlayerRank,
   getTodayKey,
   loadProgress,
-  recordActivityCompleted,
   recordQuestionOutcome,
   recordStageCompleted,
   resetProgress,
@@ -26,19 +24,13 @@ import { WorldMapView } from './components/WorldMapView';
 import { StagePlayerView } from './components/StagePlayerView';
 import { ReviewView } from './components/ReviewView';
 import { StatsView } from './components/StatsView';
-import { AITutorView } from './components/AITutorView';
 
-type ActiveTab = 'map' | 'review' | 'stats' | 'ai';
+type ActiveTab = 'map' | 'review' | 'stats';
 
 export default function App() {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const [activeTab, setActiveTab] = useState<ActiveTab>('map');
   const [activeStage, setActiveStage] = useState<{ island: Island; stage: StageDef } | null>(null);
-  const [aiStatus, setAiStatus] = useState<AIStatus>({
-    aiEnabled: false,
-    provider: 'gemini',
-    message: 'جاري التحقق من حالة المساعد الذكي كيمو...',
-  });
 
   useEffect(() => {
     saveProgress(progress);
@@ -53,23 +45,10 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    fetch('/api/ai/status')
-      .then((r) => r.json())
-      .then((data: AIStatus) => setAiStatus(data))
-      .catch(() =>
-        setAiStatus({
-          aiEnabled: false,
-          provider: 'gemini',
-          message: 'المساعد الذكي كيمو غير مفعل حالياً. جميع الجزر والمراحل المحلية تعمل بشكل كامل!',
-        })
-      );
-  }, []);
-
   const rank = getPlayerRank(progress.points);
   const todayStat = progress.dailyStats[getTodayKey()];
 
-  const findNextStage = (island: Island, stage: StageDef): { island: Island; stage: StageDef } | null => {
+  const findNextStage = (stage: StageDef): { island: Island; stage: StageDef } | null => {
     const flat = ISLANDS.flatMap((isl) => isl.stages.map((s) => ({ island: isl, stage: s })));
     const idx = flat.findIndex((x) => x.stage.id === stage.id);
     if (idx >= 0 && idx + 1 < flat.length) {
@@ -144,16 +123,6 @@ export default function App() {
           <BarChart3 size={20} />
           <span>الإحصائيات</span>
         </button>
-        <button
-          className={`nav-btn ${activeTab === 'ai' ? 'active' : ''}`}
-          onClick={() => {
-            setActiveTab('ai');
-            setActiveStage(null);
-          }}
-        >
-          <Bot size={20} />
-          <span>المساعد كيمو</span>
-        </button>
       </nav>
 
       <main>
@@ -172,14 +141,13 @@ export default function App() {
             key={activeStage.stage.id}
             island={activeStage.island}
             stage={activeStage.stage}
-            aiStatus={aiStatus}
             onBackToMap={() => setActiveStage(null)}
             onRecordAnswer={(params) => setProgress((prev) => recordQuestionOutcome(prev, params))}
             onStageWin={(params) => setProgress((prev) => recordStageCompleted(prev, params))}
             onNextStage={
-              findNextStage(activeStage.island, activeStage.stage)
+              findNextStage(activeStage.stage)
                 ? () => {
-                    const next = findNextStage(activeStage.island, activeStage.stage);
+                    const next = findNextStage(activeStage.stage);
                     if (next) setActiveStage(next);
                   }
                 : undefined
@@ -209,24 +177,6 @@ export default function App() {
             progress={progress}
             onUpdateName={(childName) => setProgress((prev) => ({ ...prev, childName }))}
             onResetProgress={() => setProgress(resetProgress())}
-          />
-        )}
-
-        {activeTab === 'ai' && (
-          <AITutorView
-            aiStatus={aiStatus}
-            progress={progress}
-            onLogAIActivity={(labelAr, detailAr) =>
-              setProgress((prev) =>
-                recordActivityCompleted(prev, {
-                  kind: 'ai',
-                  labelAr,
-                  detailAr,
-                  bonusPoints: 10,
-                  bonusStars: 1,
-                })
-              )
-            }
           />
         )}
       </main>

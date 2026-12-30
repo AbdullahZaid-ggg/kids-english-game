@@ -1,13 +1,6 @@
-import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  getAIConfigStatus,
-  generateKidContent,
-  explainMistakeForKid,
-  suggestNextStepForKid,
-} from './aiProvider.js';
 import { synthesizeEnglishWav } from './tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,76 +29,6 @@ async function startServer() {
       return res.send(wav);
     } catch {
       return res.status(503).json({ ok: false, error: 'TTS unavailable' });
-    }
-  });
-
-  app.get('/api/ai/status', (_req, res) => {
-    res.json(getAIConfigStatus());
-  });
-
-  app.post('/api/ai/generate', async (req, res) => {
-    const status = getAIConfigStatus();
-    if (!status.aiEnabled) {
-      return res.status(503).json({
-        ok: false,
-        aiEnabled: false,
-        error: status.message,
-      });
-    }
-    try {
-      const { level, topic, existingWords } = req.body || {};
-      const data = await generateKidContent({ level, topic, existingWords });
-      return res.json({ ok: true, aiEnabled: true, provider: status.provider, data });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        aiEnabled: true,
-        error: err instanceof Error ? err.message : 'حدث خطأ غير متوقع في المساعد الذكي.',
-      });
-    }
-  });
-
-  app.post('/api/ai/explain', async (req, res) => {
-    const status = getAIConfigStatus();
-    if (!status.aiEnabled) {
-      return res.status(503).json({
-        ok: false,
-        aiEnabled: false,
-        error: status.message,
-      });
-    }
-    try {
-      const { item, userAnswer, correctAnswer, level } = req.body || {};
-      const data = await explainMistakeForKid({ item, userAnswer, correctAnswer, level });
-      return res.json({ ok: true, aiEnabled: true, provider: status.provider, data });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        aiEnabled: true,
-        error: err instanceof Error ? err.message : 'تعذر شرح الخطأ حالياً.',
-      });
-    }
-  });
-
-  app.post('/api/ai/suggest', async (req, res) => {
-    const status = getAIConfigStatus();
-    if (!status.aiEnabled) {
-      return res.status(503).json({
-        ok: false,
-        aiEnabled: false,
-        error: status.message,
-      });
-    }
-    try {
-      const { level, completedTopics, wrongWords, todayStats } = req.body || {};
-      const data = await suggestNextStepForKid({ level, completedTopics, wrongWords, todayStats });
-      return res.json({ ok: true, aiEnabled: true, provider: status.provider, data });
-    } catch (err) {
-      return res.status(500).json({
-        ok: false,
-        aiEnabled: true,
-        error: err instanceof Error ? err.message : 'تعذر توليد الاقتراح حالياً.',
-      });
     }
   });
 

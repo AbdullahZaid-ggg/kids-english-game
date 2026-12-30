@@ -274,7 +274,7 @@ export function recordQuestionOutcome(
 export function recordActivityCompleted(
   state: ProgressState,
   params: {
-    kind: 'quiz' | 'game' | 'ai';
+    kind: 'quiz' | 'game';
     topicId?: string;
     labelAr: string;
     detailAr: string;

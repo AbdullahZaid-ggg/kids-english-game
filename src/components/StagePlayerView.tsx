@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, RotateCcw, Sparkles, Star, Trophy, Volume2 } from 'lucide-react';
-import { AIExplanation, AIStatus, Island, SentenceItem, StageDef, WordItem } from '../types/game';
+import { ArrowRight, RotateCcw, Star, Trophy, Volume2 } from 'lucide-react';
+import { Island, SentenceItem, StageDef, WordItem } from '../types/game';
 import { ALL_WORDS } from '../data/curriculum';
 import { speakEnglish } from '../utils/speech';
 
 interface StagePlayerViewProps {
   island: Island;
   stage: StageDef;
-  aiStatus: AIStatus;
   onBackToMap: () => void;
   onRecordAnswer: (params: {
     isCorrect: boolean;
@@ -59,7 +58,6 @@ function maskWord(word: string): { display: string; missingChar: string; options
 export function StagePlayerView({
   island,
   stage,
-  aiStatus,
   onBackToMap,
   onRecordAnswer,
   onStageWin,
@@ -82,11 +80,6 @@ export function StagePlayerView({
   const [combo, setCombo] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [stageFinished, setStageFinished] = useState(false);
-
-  // AI Explain state
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiExplain, setAiExplain] = useState<AIExplanation | null>(null);
-  const [aiNote, setAiNote] = useState('');
 
   // Match Pairs state (5 pairs = 10 tiles)
   const matchSample = useMemo(() => shuffleArr(stageWords).slice(0, 5), [stageWords]);
@@ -149,8 +142,6 @@ export function StagePlayerView({
   // Reset per-round inputs when roundIdx changes
   useEffect(() => {
     setSelectedChoice(null);
-    setAiExplain(null);
-    setAiNote('');
     if (stage.mechanic === 'spell-tiles' && currentWord) {
       setLetterPool(shuffleArr(currentWord.word.toUpperCase().split('')));
       setTypedLetters([]);
@@ -190,29 +181,6 @@ export function StagePlayerView({
       finishStage(correctHits, totalRounds);
     } else {
       setRoundIdx((i) => i + 1);
-    }
-  };
-
-  const askAIExplain = async (item: string, userAnswer: string, correctAnswer: string) => {
-    if (!aiStatus.aiEnabled) {
-      setAiNote(`المساعد الذكي غير مفعل حالياً. الإجابة الصحيحة هي "${correctAnswer}".`);
-      return;
-    }
-    setAiLoading(true);
-    setAiNote('');
-    try {
-      const res = await fetch('/api/ai/explain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item, userAnswer, correctAnswer, level: 2 }),
-      });
-      const json = await res.json();
-      if (json.ok && json.data) setAiExplain(json.data);
-      else setAiNote(json.error || 'تعذر شرح الخطأ الآن.');
-    } catch {
-      setAiNote('تعذر الاتصال بالخادم المحلي.');
-    } finally {
-      setAiLoading(false);
     }
   };
 
@@ -816,55 +784,20 @@ export function StagePlayerView({
               <span>ممتاز! إجابة صحيحة (+15 نقطة ونجمة ⭐)</span>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="alert-box alert-warning">
-                <span>💪</span>
-                <span>
-                  الإجابة الصحيحة هي:{' '}
-                  <strong className="en-text">
-                    {stage.mechanic === 'sentence-build'
-                      ? currentSentence.en
-                      : stage.mechanic === 'sentence-bridge' && !Array.isArray(choiceOptions)
-                      ? choiceOptions.focus.word
-                      : stage.mechanic === 'speed-meaning'
-                      ? currentWord.arabic
-                      : currentWord.word}
-                  </strong>
-                </span>
-              </div>
-              <div>
-                <button
-                  className="btn btn-purple"
-                  disabled={aiLoading}
-                  onClick={() =>
-                    askAIExplain(
-                      stage.mechanic.startsWith('sentence') ? currentSentence.en : currentWord.word,
-                      selectedChoice,
-                      stage.mechanic === 'speed-meaning'
-                        ? currentWord.arabic
-                        : stage.mechanic === 'sentence-build'
-                        ? currentSentence.en
-                        : currentWord.word
-                    )
-                  }
-                >
-                  <Sparkles size={16} />
-                  {aiLoading ? 'كيمو يكتب الشرح...' : 'اشرح لي الخطأ يا كيمو 🤖'}
-                </button>
-              </div>
-              {aiExplain && (
-                <div className="alert-box alert-info" style={{ flexDirection: 'column' }}>
-                  <strong>{aiExplain.encouragement}</strong>
-                  <span>{aiExplain.explanationAr}</span>
-                  <span className="en-text">{aiExplain.tipEn}</span>
-                </div>
-              )}
-              {aiNote && (
-                <div className="alert-box alert-info">
-                  <span>ℹ️</span>
-                  <span>{aiNote}</span>
-                </div>
-              )}
+            <div className="alert-box alert-warning">
+              <span>💪</span>
+              <span>
+                الإجابة الصحيحة هي:{' '}
+                <strong className="en-text">
+                  {stage.mechanic === 'sentence-build'
+                    ? currentSentence.en
+                    : stage.mechanic === 'sentence-bridge' && !Array.isArray(choiceOptions)
+                    ? choiceOptions.focus.word
+                    : stage.mechanic === 'speed-meaning'
+                    ? currentWord.arabic
+                    : currentWord.word}
+                </strong>
+              </span>
             </div>
           )}
 
