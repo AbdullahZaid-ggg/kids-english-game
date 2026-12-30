@@ -4,7 +4,14 @@ export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined';
 }
 
+function isLocalServer(): boolean {
+  if (typeof window === 'undefined') return false;
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1';
+}
+
 function playServerTTS(text: string, slow: boolean): void {
+  if (!isLocalServer()) return;
   try {
     if (activeAudio) {
       activeAudio.pause();
@@ -35,7 +42,7 @@ export function speakEnglish(text: string, rate = 0.88): boolean {
       voices.find((v) => v.lang.startsWith('en-US')) ||
       voices.find((v) => v.lang.startsWith('en'));
 
-    if (preferred) {
+    if (preferred || !isLocalServer()) {
       try {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
@@ -43,7 +50,7 @@ export function speakEnglish(text: string, rate = 0.88): boolean {
         utterance.lang = 'en-US';
         utterance.rate = rate;
         utterance.pitch = 1.05;
-        utterance.voice = preferred;
+        if (preferred) utterance.voice = preferred;
 
         let started = false;
         utterance.onstart = () => {
@@ -55,11 +62,13 @@ export function speakEnglish(text: string, rate = 0.88): boolean {
 
         window.speechSynthesis.speak(utterance);
 
-        window.setTimeout(() => {
-          if (!started && !window.speechSynthesis.speaking) {
-            playServerTTS(clean, slow);
-          }
-        }, 400);
+        if (isLocalServer()) {
+          window.setTimeout(() => {
+            if (!started && !window.speechSynthesis.speaking) {
+              playServerTTS(clean, slow);
+            }
+          }, 400);
+        }
 
         return true;
       } catch {
@@ -69,7 +78,6 @@ export function speakEnglish(text: string, rate = 0.88): boolean {
     }
   }
 
-  // Fallback when Web Speech API has no voices (e.g. embedded webviews)
   playServerTTS(clean, slow);
   return true;
 }
